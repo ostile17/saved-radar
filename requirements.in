@@ -1,0 +1,12 @@
+# Dipendenze dirette. requirements.txt contiene le versioni esatte, comprese le indirette:
+#   uv pip compile --universal --python-version 3.11 requirements.in -o requirements.txt
+anthropic>=2
+faster-whisper>=1.2
+# faster-whisper 1.2.1 usa un parametro tolto da av 19: senza questo limite niente trascrizioni.
+av<19
+openai>=3
+pillow>=12
+python-dotenv>=1.2
+requests>=2.32
+telethon>=1.40
+yt-dlp>=2026.1

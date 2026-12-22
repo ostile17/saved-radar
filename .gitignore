@@ -1,0 +1,17 @@
+# Segreti e dati personali: MAI committare
+.env
+.env.*
+!.env.example
+data/
+reports/*
+!reports/.gitkeep
+
+.venv/
+__pycache__/
+.pytest_cache/
+.coverage
+*.log
+.claude/settings.local.json
+.idea/
+.vscode/
+.DS_Store
