@@ -172,6 +172,7 @@ Per toglierli, stesso comando con `-Remove`.
 | "Sessione Telegram non autorizzata" | Rilancia `scripts/setup_telegram_inbox.py`. |
 | Tutti i download falliscono | Aggiorna yt-dlp con `pip install -U yt-dlp` e riprova il giorno dopo. |
 | Un link `instagram.com/share/...` dà errore | Quel formato non è riconosciuto: apri il post e copia il link da lì. |
+| "Trascrizione non riuscita" sotto un post | Il video ha l'audio ma non è stato trascritto. La causa è in `data/logs/run.log`. |
 | Errore email `535` | La password per le app è sbagliata o revocata: creane una nuova. |
 | "CLI 'claude' non trovata" | Installa Claude Code e fai l'accesso. Su macOS e Linux, poi, registra di nuovo la pianificazione. |
 | Il pulsante non apre nulla | Rilancia `register_chat_link.ps1`, anche se hai spostato la cartella del progetto. |

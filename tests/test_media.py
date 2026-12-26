@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from saved_radar.media import extract_audio, extract_frame
+from saved_radar.media import extract_audio, extract_frame, has_audio
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg non installato")
 
@@ -32,3 +32,11 @@ def test_audio_and_frame_come_from_the_video(tmp_path: Path) -> None:
     assert extract_audio(video, tmp_path / "a.wav").stat().st_size > 1000
     frame = extract_frame(video, tmp_path / "f.jpg")
     assert frame is not None and frame.stat().st_size > 0
+    assert has_audio(video)
+
+
+@needs_ffmpeg
+def test_video_without_audio_track_is_recognized(tmp_path: Path) -> None:
+    video = tmp_path / "muto.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=64x64:d=1", str(video)], check=True)
+    assert not has_audio(video)

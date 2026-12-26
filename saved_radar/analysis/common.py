@@ -6,7 +6,7 @@ import logging
 import re
 
 from ..config import Settings
-from ..media import extract_audio, extract_frame
+from ..media import extract_audio, extract_frame, has_audio
 from ..models import PreparedMedia, SavedPost
 from ..transcribe import transcribe_audio
 
@@ -55,14 +55,16 @@ def prepare_media(settings: Settings, post: SavedPost) -> PreparedMedia:
         return PreparedMedia(post.image_paths[: settings.max_images_per_post], "", "?")
 
     video = post.video_paths[0]
-    transcript, language = "", "?"
+    transcript, language, failed = "", "?", False
     try:
-        audio = extract_audio(video, post.media_dir / "audio.wav")
-        transcript, language = transcribe_audio(audio, settings.whisper_model, settings.whisper_device)
-    except Exception as exc:  # video muto o audio illeggibile: si analizza il resto
+        if has_audio(video):
+            audio = extract_audio(video, post.media_dir / "audio.wav")
+            transcript, language = transcribe_audio(audio, settings.whisper_model, settings.whisper_device)
+    except Exception as exc:  # si analizza il resto e il report avvisa
         log.warning("Trascrizione fallita per %s: %s", post.shortcode, exc)
+        failed = True
     frame = extract_frame(video, post.media_dir / "frame.jpg")
-    return PreparedMedia([frame] if frame else [], transcript, language)
+    return PreparedMedia([frame] if frame else [], transcript, language, failed)
 
 
 def post_text(post: SavedPost, media: PreparedMedia) -> str:
@@ -74,7 +76,8 @@ def post_text(post: SavedPost, media: PreparedMedia) -> str:
         f"DIDASCALIA:\n{post.caption.strip()[:MAX_CAPTION_CHARS] or '(assente)'}",
     ]
     if post.media_type == "video":
-        transcript = media.transcript[:MAX_TRANSCRIPT_CHARS] or "(nessun parlato o trascrizione fallita)"
+        missing = "(trascrizione non riuscita: il parlato manca)" if media.transcript_failed else "(nessun parlato)"
+        transcript = media.transcript[:MAX_TRANSCRIPT_CHARS] or missing
         fields.append(f"TRASCRIZIONE (lingua: {media.language}):\n{transcript}")
     # Il testo di terzi non deve poter chiudere il blocco e fingersi parte del prompt.
     text = "<post>\n" + _POST_TAG_RE.sub(" ", "\n".join(fields)) + "\n</post>"

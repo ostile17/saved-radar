@@ -65,15 +65,40 @@ def test_parser_keeps_only_expected_fields_and_web_sources() -> None:
     assert analysis["sources"] == [{"title": "https://ok.it", "url": "https://ok.it"}]
 
 
-def test_silent_video_is_still_analyzed(settings, post, monkeypatch) -> None:
-    def no_audio(*_args):
-        raise RuntimeError("niente audio")
+def as_video(post, monkeypatch, has_audio: bool):
+    def broken(*_args):
+        raise RuntimeError("audio illeggibile")
 
-    monkeypatch.setattr(common, "extract_audio", no_audio)
+    monkeypatch.setattr(common, "has_audio", lambda _video: has_audio)
+    monkeypatch.setattr(common, "extract_audio", broken)
     monkeypatch.setattr(common, "extract_frame", lambda _video, out: out)
-    video = replace(post, media_type="video", image_paths=[], video_paths=[post.media_dir / "video.mp4"])
-    media = common.prepare_media(settings, video)
+    return replace(post, media_type="video", image_paths=[], video_paths=[post.media_dir / "video.mp4"])
+
+
+def test_failed_transcription_is_flagged_and_the_rest_analyzed(settings, post, monkeypatch) -> None:
+    media = common.prepare_media(settings, as_video(post, monkeypatch, has_audio=True))
     assert media.transcript == "" and [p.name for p in media.image_paths] == ["frame.jpg"]
+    assert media.transcript_failed
+
+
+def test_video_without_audio_track_is_not_a_failure(settings, post, monkeypatch) -> None:
+    media = common.prepare_media(settings, as_video(post, monkeypatch, has_audio=False))
+    assert media.transcript == "" and not media.transcript_failed
+
+
+@pytest.mark.parametrize("has_audio", [True, False])
+def test_analysis_records_the_missing_transcript(settings, post, analysis_json, monkeypatch, has_audio: bool) -> None:
+    prompts: list[str] = []
+
+    def fake_run(command, **kwargs):
+        prompts.append(kwargs["input"])
+        return subprocess.CompletedProcess(command, 0, json.dumps({"result": analysis_json}), "")
+
+    monkeypatch.setattr(claude_cli.shutil, "which", lambda _name: "claude")
+    monkeypatch.setattr(claude_cli.subprocess, "run", fake_run)
+    analysis = analyze_post(settings, as_video(post, monkeypatch, has_audio))
+    assert analysis["transcript_failed"] is has_audio
+    assert ("trascrizione non riuscita" in prompts[0]) is has_audio
 
 
 # ---------- claude-subscription ----------

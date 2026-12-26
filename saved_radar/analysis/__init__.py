@@ -15,4 +15,6 @@ _BACKENDS = {
 
 def analyze_post(settings: Settings, post: SavedPost) -> dict:
     check_analysis_config(settings)
-    return _BACKENDS[settings.analysis_backend](settings, post, prepare_media(settings, post))
+    media = prepare_media(settings, post)
+    analysis = _BACKENDS[settings.analysis_backend](settings, post, media)
+    return {**analysis, "transcript_failed": media.transcript_failed}

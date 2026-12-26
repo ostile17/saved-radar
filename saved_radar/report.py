@@ -11,6 +11,7 @@ APP_NAME = "Saved Radar"
 MAX_TELEGRAM_POSTS = 15
 MAX_TELEGRAM_SUMMARY_CHARS = 400
 MAX_EMAIL_TAGS = 6
+TRANSCRIPT_WARNING = "⚠️ Trascrizione non riuscita: analisi basata solo su didascalia e immagine."
 _HR = '<hr style="border:none;border-top:1px solid #eee;">'
 
 
@@ -33,6 +34,10 @@ def _owner(item: dict) -> str:
 
 def _is_ok(item: dict) -> bool:
     return item.get("status") == "ok"
+
+
+def _transcript_warning(item: dict) -> str:
+    return TRANSCRIPT_WARNING if _analysis(item).get("transcript_failed") else ""
 
 
 def analyzed_line(items: list[dict]) -> str:
@@ -66,6 +71,8 @@ def post_markdown(heading: str, item: dict) -> str:
     if not _is_ok(item):
         return "\n".join([*lines, f"_{item.get('status')}_", ""])
 
+    if _transcript_warning(item):
+        lines += [f"> {TRANSCRIPT_WARNING}", ""]
     lines += _section("Riassunto", a.get("summary") or "_(vuoto)_")
     lines += _section("Punti chiave", "\n".join(f"- {point}" for point in a.get("key_points") or []))
     lines += _section("Considerazioni", a.get("considerations") or "")
@@ -111,6 +118,7 @@ def telegram_summary_text(week_tag: str, items: list[dict], report_path: Path) -
         link = f'<a href="{escape(item.get("post_url") or "")}">{escape(_title(item))}</a>'
         lines += [
             f"<b>{i}. {link}</b> (@{escape(_owner(item))})",
+            *filter(None, [_transcript_warning(item)]),
             escape((body or "")[:MAX_TELEGRAM_SUMMARY_CHARS]),
             "",
         ]
@@ -163,6 +171,15 @@ def _email_heading(number: int, item: dict) -> str:
     )
 
 
+def _email_warning(text: str) -> str:
+    if not text:
+        return ""
+    return (
+        '<p style="background:#fdecea;color:#7a1f14;padding:6px 10px;border-radius:4px;font-size:13px;">'
+        f"{escape(text)}</p>"
+    )
+
+
 def _email_post(number: int, item: dict, chat_link: str) -> str:
     a = _analysis(item)
     heading = _email_heading(number, item)
@@ -172,6 +189,7 @@ def _email_post(number: int, item: dict, chat_link: str) -> str:
     return "".join(
         [
             heading,
+            _email_warning(_transcript_warning(item)),
             f'<p>{escape(a.get("summary") or "")}</p>',
             _email_list("Punti chiave", [escape(point) for point in a.get("key_points") or []]),
             _email_paragraph("Considerazioni", a.get("considerations") or ""),
@@ -207,5 +225,6 @@ def email_text_body(week_tag: str, items: list[dict]) -> str:
     lines = [f"{APP_NAME}, {week_tag}", f"{analyzed_line(items)} Il report completo è in allegato.", ""]
     for i, item in enumerate(items, 1):
         body = _analysis(item).get("summary") if _is_ok(item) else item.get("status")
-        lines += [f"{i}. {_title(item)} (@{_owner(item)})", item.get("post_url") or "", body or "", ""]
+        warning = filter(None, [_transcript_warning(item)])
+        lines += [f"{i}. {_title(item)} (@{_owner(item)})", item.get("post_url") or "", *warning, body or "", ""]
     return "\n".join(lines)

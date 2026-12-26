@@ -22,6 +22,12 @@ def _run(tool: str, *args: str) -> str:
     ).stdout
 
 
+def has_audio(video: Path) -> bool:
+    """False per i video muti, dove una trascrizione assente è normale."""
+    query = ("-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", str(video))
+    return bool(_run("ffprobe", *query).strip())
+
+
 def extract_audio(video: Path, out_path: Path) -> Path:
     _run("ffmpeg", "-y", "-i", str(video), "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(out_path))
     return out_path

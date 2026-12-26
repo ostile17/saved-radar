@@ -46,3 +46,4 @@ class PreparedMedia:
     image_paths: list[Path]
     transcript: str
     language: str
+    transcript_failed: bool = False  # c'era una traccia audio ma non si è potuta trascrivere
